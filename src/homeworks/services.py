@@ -195,6 +195,9 @@ class StudentConversationData:
     is_deleted: bool
     submission_date: datetime | None
     paste_event_count: int = 0
+    evaluation_status: str | None = None
+    evaluation_score: int | None = None
+    evaluation_correctness: str | None = None
 
 
 @dataclass
@@ -1305,6 +1308,7 @@ class HomeworkService:
             PasteEvent,
             SectionAnswer,
         )
+        from evaluations.models import ConversationEvaluation
 
         try:
             # Get the homework with sections ordered by section order
@@ -1342,6 +1346,14 @@ class HomeworkService:
 
             # Create a map of conversation_id -> submission for quick lookup
             submission_map = {sub.conversation.id: sub for sub in submissions}
+
+            evaluations = ConversationEvaluation.objects.filter(
+                submission__conversation__section__homework=homework
+            ).select_related("submission")
+            evaluation_map = {
+                evaluation.submission.conversation_id: evaluation
+                for evaluation in evaluations
+            }
 
             # Get all paste events for conversations in this homework
             paste_events = PasteEvent.objects.filter(
@@ -1495,6 +1507,7 @@ class HomeworkService:
                             if last_activity is None or conv.updated_at > last_activity:
                                 last_activity = conv.updated_at
 
+                            evaluation = evaluation_map.get(conv.id)
                             conversation_data.append(
                                 StudentConversationData(
                                     conversation_id=conv.id,
@@ -1511,6 +1524,15 @@ class HomeworkService:
                                     paste_event_count=paste_event_count_map.get(
                                         conv.id, 0
                                     ),
+                                    evaluation_status=evaluation.status
+                                    if evaluation
+                                    else None,
+                                    evaluation_score=evaluation.score
+                                    if evaluation
+                                    else None,
+                                    evaluation_correctness=evaluation.correctness
+                                    if evaluation
+                                    else None,
                                 )
                             )
 

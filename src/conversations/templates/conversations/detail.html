@@ -48,6 +48,9 @@
                     {% endif %}
                 </div>
                 <div class="card-body">
+                    {% if evaluation %}
+                    {% include "evaluations/evaluation_card.html" with evaluation=evaluation can_regrade=can_regrade %}
+                    {% endif %}
                     {% if conversation_data.is_teacher_test %}
                     <div class="alert alert-info">
                         <i class="fas fa-info-circle"></i> You're viewing this conversation as a teacher.

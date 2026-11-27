@@ -344,6 +344,15 @@ class ConversationDetailView(View):
         ) and request.user.id != conversation_data.user_id
         timeline = self._create_timeline(conversation_data, is_instructor_viewing)
 
+        from conversations.models import Submission
+
+        submission = (
+            Submission.objects.filter(conversation_id=conversation_id)
+            .select_related("evaluation")
+            .first()
+        )
+        evaluation = getattr(submission, "evaluation", None) if submission else None
+
         # Render the conversation detail template
         return render(
             request,
@@ -352,6 +361,8 @@ class ConversationDetailView(View):
                 "conversation_data": conversation_data,
                 "timeline": timeline,
                 "is_instructor_viewing": is_instructor_viewing,
+                "evaluation": evaluation,
+                "can_regrade": evaluation is not None and is_instructor_viewing,
             },
         )
 

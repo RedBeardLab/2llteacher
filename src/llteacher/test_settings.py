@@ -77,11 +77,16 @@ INSTALLED_APPS = [
     "courses",
     "homeworks",
     "llm",
+    "evaluations",
 ]
 
 # Disable template debugging for faster tests
 templates = cast(list[dict[str, Any]], TEMPLATES)  # noqa: F405
 templates[0]["OPTIONS"]["debug"] = False
+
+# Keep evaluation side effects opt-in for tests
+AUTOCORRECTION_ENABLED = False
+EVALUATION_MAX_CONCURRENT_JOBS = 1
 
 # Use faster timezone for tests
 LANGUAGE_CODE = "en-us"

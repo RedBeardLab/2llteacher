@@ -240,6 +240,16 @@
                                                     <i class="bi bi-check-circle"></i> Submitted
                                                 </span>
                                             {% endif %}
+                                            {% if conversation.evaluation_status %}
+                                                <span class="badge {% if conversation.evaluation_score is not None %}bg-primary{% elif conversation.evaluation_status == 'failed' %}bg-danger{% else %}bg-secondary{% endif %}">
+                                                    <i class="bi bi-clipboard-check"></i>
+                                                    {% if conversation.evaluation_score is not None %}
+                                                        {{ conversation.evaluation_score }}/100
+                                                    {% else %}
+                                                        {{ conversation.evaluation_status|capfirst }}
+                                                    {% endif %}
+                                                </span>
+                                            {% endif %}
                                         </div>
                                         <div class="small text-muted">
                                             Created: {{ conversation.created_at|date:"M d, Y H:i" }} |

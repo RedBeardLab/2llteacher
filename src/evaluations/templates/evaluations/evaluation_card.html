@@ -1,0 +1,196 @@
+{% if evaluation %}
+<div class="card mb-3 border-info" id="evaluation-card-{{ evaluation.id }}"
+     data-status-url="{% url 'evaluations:status' evaluation.id %}">
+    <div class="card-header bg-info-subtle d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">
+            <i class="bi bi-clipboard-check"></i> Autocorrection
+            <span class="badge bg-secondary ms-2">{{ evaluation.status_label }}</span>
+        </h5>
+        <div class="d-flex align-items-center gap-2">
+            {% if evaluation.is_graded %}
+            <span class="badge bg-primary fs-6">{{ evaluation.score }}/100</span>
+            {% endif %}
+            {% if can_regrade %}
+            <form method="post" action="{% url 'evaluations:regrade' evaluation.id %}">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{{ request.path }}">
+                <button type="submit" class="btn btn-sm btn-outline-secondary">
+                    <i class="bi bi-arrow-clockwise"></i> Re-run
+                </button>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+    <div class="card-body">
+        {% if evaluation.status == 'pending' or evaluation.status == 'running' %}
+        <div class="d-flex align-items-center gap-2 text-muted">
+            <span class="spinner-border spinner-border-sm" role="status"></span>
+            <span>Evaluation in progress. This page will update automatically.</span>
+        </div>
+        {% elif evaluation.status == 'failed' %}
+        <div class="alert alert-warning mb-0">
+            <i class="bi bi-exclamation-triangle"></i>
+            The evaluation could not be completed. Your teacher can re-run it.
+        </div>
+        {% else %}
+            {% if evaluation.status == 'ungraded' %}
+            <div class="alert alert-secondary">
+                <i class="bi bi-info-circle"></i>
+                This section has no reference solution, so correctness and score were not graded.
+            </div>
+            {% endif %}
+
+            <div class="row g-3 mb-3">
+                <div class="col-md-4">
+                    <div class="border rounded p-2 h-100">
+                        <div class="small text-muted">Answered the question</div>
+                        <div class="fw-bold">
+                            {% if evaluation.answered_question %}
+                            <span class="text-success"><i class="bi bi-check-circle-fill"></i> Yes</span>
+                            {% else %}
+                            <span class="text-danger"><i class="bi bi-x-circle-fill"></i> No</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="border rounded p-2 h-100">
+                        <div class="small text-muted">Showed reasoning</div>
+                        <div class="fw-bold">
+                            {% if evaluation.reasoning_shown %}
+                            <span class="text-success"><i class="bi bi-check-circle-fill"></i> Yes</span>
+                            {% else %}
+                            <span class="text-danger"><i class="bi bi-x-circle-fill"></i> No</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="border rounded p-2 h-100">
+                        <div class="small text-muted">Correctness</div>
+                        <div class="fw-bold">
+                            {% if evaluation.correctness == 'correct' %}
+                            <span class="text-success">{{ evaluation.correctness_label }}</span>
+                            {% elif evaluation.correctness == 'partial' %}
+                            <span class="text-warning">{{ evaluation.correctness_label }}</span>
+                            {% elif evaluation.correctness == 'incorrect' %}
+                            <span class="text-danger">{{ evaluation.correctness_label }}</span>
+                            {% else %}
+                            <span class="text-muted">{{ evaluation.correctness_label }}</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            {% if evaluation.feedback %}
+            <p class="mb-3" style="white-space: pre-wrap;">{{ evaluation.feedback }}</p>
+            {% endif %}
+
+            {% with evidence=evaluation.evidence %}
+            <div class="accordion" id="evidence-{{ evaluation.id }}">
+                <div class="accordion-item">
+                    <h2 class="accordion-header">
+                        <button class="accordion-button collapsed" type="button"
+                                data-bs-toggle="collapse"
+                                data-bs-target="#evidence-{{ evaluation.id }}-answered">
+                            Evidence: Answered the question
+                        </button>
+                    </h2>
+                    <div id="evidence-{{ evaluation.id }}-answered"
+                         class="accordion-collapse collapse"
+                         data-bs-parent="#evidence-{{ evaluation.id }}">
+                        <div class="accordion-body">
+                            <p class="mb-2" style="white-space: pre-wrap;">{{ evidence.answered_question.explanation }}</p>
+                            {% for quote in evidence.answered_question.quotes %}
+                            <blockquote class="blockquote fs-6 border-start ps-3">
+                                {{ quote.text }}
+                                {% if quote.message_id %}
+                                <footer class="blockquote-footer">Message {{ quote.message_id }}</footer>
+                                {% endif %}
+                            </blockquote>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+                <div class="accordion-item">
+                    <h2 class="accordion-header">
+                        <button class="accordion-button collapsed" type="button"
+                                data-bs-toggle="collapse"
+                                data-bs-target="#evidence-{{ evaluation.id }}-reasoning">
+                            Evidence: Showed reasoning
+                        </button>
+                    </h2>
+                    <div id="evidence-{{ evaluation.id }}-reasoning"
+                         class="accordion-collapse collapse"
+                         data-bs-parent="#evidence-{{ evaluation.id }}">
+                        <div class="accordion-body">
+                            <p class="mb-2" style="white-space: pre-wrap;">{{ evidence.reasoning_shown.explanation }}</p>
+                            {% for quote in evidence.reasoning_shown.quotes %}
+                            <blockquote class="blockquote fs-6 border-start ps-3">
+                                {{ quote.text }}
+                                {% if quote.message_id %}
+                                <footer class="blockquote-footer">Message {{ quote.message_id }}</footer>
+                                {% endif %}
+                            </blockquote>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+                <div class="accordion-item">
+                    <h2 class="accordion-header">
+                        <button class="accordion-button collapsed" type="button"
+                                data-bs-toggle="collapse"
+                                data-bs-target="#evidence-{{ evaluation.id }}-correctness">
+                            Evidence: Correctness
+                        </button>
+                    </h2>
+                    <div id="evidence-{{ evaluation.id }}-correctness"
+                         class="accordion-collapse collapse"
+                         data-bs-parent="#evidence-{{ evaluation.id }}">
+                        <div class="accordion-body">
+                            <p class="mb-2" style="white-space: pre-wrap;">{{ evidence.correctness.explanation }}</p>
+                            {% if evidence.correctness.reference_solution_quote %}
+                            <p class="mb-2"><strong>Reference solution:</strong> {{ evidence.correctness.reference_solution_quote }}</p>
+                            {% endif %}
+                            {% for quote in evidence.correctness.quotes %}
+                            <blockquote class="blockquote fs-6 border-start ps-3">
+                                {{ quote.text }}
+                                {% if quote.message_id %}
+                                <footer class="blockquote-footer">Message {{ quote.message_id }}</footer>
+                                {% endif %}
+                            </blockquote>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endwith %}
+        {% endif %}
+    </div>
+</div>
+
+{% if evaluation.status == 'pending' or evaluation.status == 'running' %}
+<script>
+(function () {
+    const card = document.getElementById("evaluation-card-{{ evaluation.id }}");
+    if (!card) return;
+    const url = card.dataset.statusUrl;
+    const timer = setInterval(function () {
+        fetch(url, {headers: {"X-Requested-With": "XMLHttpRequest"}})
+            .then(function (response) {
+                if (!response.ok) return null;
+                return response.json();
+            })
+            .then(function (data) {
+                if (data && data.status !== "pending" && data.status !== "running") {
+                    clearInterval(timer);
+                    window.location.reload();
+                }
+            })
+            .catch(function () {});
+    }, 2500);
+})();
+</script>
+{% endif %}
+{% endif %}

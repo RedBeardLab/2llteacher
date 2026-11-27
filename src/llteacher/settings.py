@@ -31,6 +31,7 @@ INSTALLED_APPS = [
     "courses",
     "homeworks",
     "llm",
+    "evaluations",
 ]
 
 MIDDLEWARE = [
@@ -219,3 +220,18 @@ LLM_API_TIMEOUT = int(os.getenv("LLM_API_TIMEOUT", "30"))  # seconds
 LLM_API_CONNECTION_TIMEOUT = int(
     os.getenv("LLM_API_CONNECTION_TIMEOUT", "10")
 )  # seconds
+
+# Autocorrection configuration
+AUTOCORRECTION_ENABLED = os.getenv("AUTOCORRECTION_ENABLED", "true").lower() in (
+    "1",
+    "true",
+    "yes",
+    "on",
+)
+EVALUATION_COUNCIL_SIZE = int(os.getenv("EVALUATION_COUNCIL_SIZE", "3"))
+EVALUATION_MAX_ATTEMPTS = int(os.getenv("EVALUATION_MAX_ATTEMPTS", "2"))
+EVALUATION_MAX_TRANSCRIPT_CHARS = int(
+    os.getenv("EVALUATION_MAX_TRANSCRIPT_CHARS", "30000")
+)
+EVALUATION_MAX_CONCURRENT_JOBS = int(os.getenv("EVALUATION_MAX_CONCURRENT_JOBS", "2"))
+EVALUATION_RETRY_DELAY_SECONDS = float(os.getenv("EVALUATION_RETRY_DELAY_SECONDS", "1"))

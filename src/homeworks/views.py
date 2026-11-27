@@ -1326,7 +1326,7 @@ class SectionDetailView(View):
                     Submission.objects.filter(
                         conversation__user=user, conversation__section=section
                     )
-                    .select_related("conversation")
+                    .select_related("conversation", "evaluation")
                     .first()
                 )
 
@@ -1335,6 +1335,7 @@ class SectionDetailView(View):
                         "id": student_submission.id,
                         "conversation_id": student_submission.conversation.id,
                         "submitted_at": student_submission.submitted_at,
+                        "evaluation": getattr(student_submission, "evaluation", None),
                     }
 
         if "teacher_assistant" in user_roles:

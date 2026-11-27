@@ -862,24 +862,28 @@ class SubmissionService:
                     is_new = False
                     existing_submission.conversation = conversation
                     existing_submission.save()
-
-                    return SubmissionService.SubmissionResult(
-                        submission_id=existing_submission.id,
-                        conversation_id=conversation.id,
-                        section_id=conversation.section.id,
-                        is_new=is_new,
-                    )
+                    submission = existing_submission
                 else:
                     # Create new submission
                     is_new = True
                     submission = Submission.objects.create(conversation=conversation)
 
-                    return SubmissionService.SubmissionResult(
-                        submission_id=submission.id,
-                        conversation_id=conversation.id,
-                        section_id=conversation.section.id,
-                        is_new=is_new,
+                try:
+                    from evaluations.services import EvaluationService
+
+                    EvaluationService.enqueue_submission(submission)
+                except Exception:
+                    logger.exception(
+                        "Failed to enqueue evaluation for submission %s",
+                        submission.id,
                     )
+
+                return SubmissionService.SubmissionResult(
+                    submission_id=submission.id,
+                    conversation_id=conversation.id,
+                    section_id=conversation.section.id,
+                    is_new=is_new,
+                )
         except Exception as e:
             record_exception(e)
             return SubmissionService.SubmissionResult(success=False, error=str(e))

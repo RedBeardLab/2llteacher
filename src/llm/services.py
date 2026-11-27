@@ -515,6 +515,133 @@ class LLMService:
             return LLMResponseWithTools(tokens_used=0, success=False, error=str(e))
 
     @staticmethod
+    @traced
+    def generate_with_tools(
+        llm_config: LLMConfigData,
+        messages: List[Dict[str, str]],
+        available_functions: List[FunctionDefinition],
+        include_temperature: bool = False,
+    ) -> LLMResponseWithTools:
+        """
+        Generate a non-streaming tool-calling response from explicit messages.
+
+        Temperature is omitted by default so reasoning models can use their
+        native defaults. Tutor conversation calls keep using the temperature
+        configured on the LLMConfig.
+        """
+        start_time = time.perf_counter()
+
+        try:
+            client = OpenAI(
+                base_url="https://openrouter.ai/api/v1",
+                api_key=llm_config.api_key,
+                timeout=httpx.Timeout(
+                    connect=settings.LLM_API_CONNECTION_TIMEOUT,
+                    read=settings.LLM_API_TIMEOUT,
+                    write=10.0,
+                    pool=5.0,
+                ),
+            )
+
+            tools = [func.to_openai_format() for func in available_functions]
+            request_kwargs: Dict[str, Any] = {
+                "model": llm_config.model_name,
+                "messages": messages,
+                "max_completion_tokens": llm_config.max_completion_tokens,
+                "tools": tools,
+            }
+            if include_temperature:
+                request_kwargs["temperature"] = llm_config.temperature
+
+            logger.info(
+                "LLM tool request",
+                extra={
+                    "event_type": "llm_request",
+                    "model_name": llm_config.model_name,
+                    "response_mode": "tool_call",
+                    "messages_count": len(messages),
+                    "tools_count": len(tools),
+                    "temperature_included": include_temperature,
+                    "max_completion_tokens": llm_config.max_completion_tokens,
+                },
+            )
+
+            response = client.chat.completions.create(**request_kwargs)  # type: ignore[arg-type]
+
+            if not response.choices:
+                return LLMResponseWithTools(
+                    tokens_used=0,
+                    success=False,
+                    error="No response generated from OpenAI API",
+                )
+
+            choice = response.choices[0]
+            response_text = choice.message.content or ""
+            tokens_used = response.usage.total_tokens if response.usage else 0
+
+            function_calls = []
+            if choice.message.tool_calls:
+                for tool_call in choice.message.tool_calls:
+                    payload = LLMService._get_function_tool_call_payload(tool_call)
+                    if payload is None:
+                        continue
+                    function_name, function_arguments = payload
+                    try:
+                        arguments = json.loads(function_arguments)
+                    except json.JSONDecodeError as e:
+                        logger.error(
+                            "Failed to parse function arguments: %s, error: %s",
+                            function_arguments,
+                            e,
+                        )
+                        continue
+                    function_calls.append(
+                        FunctionCall(
+                            id=tool_call.id,
+                            name=function_name,
+                            arguments=arguments,
+                        )
+                    )
+
+            finish_reason = None
+            if choice.finish_reason:
+                try:
+                    finish_reason = FinishReason(choice.finish_reason)
+                except ValueError:
+                    logger.warning(
+                        "Unknown finish reason from OpenAI: %s", choice.finish_reason
+                    )
+
+            logger.info(
+                "LLM tool response timing",
+                extra={
+                    "event_type": "llm_response_timing",
+                    "model_name": llm_config.model_name,
+                    "response_mode": "tool_call",
+                    "total_response_time_ms": int(
+                        (time.perf_counter() - start_time) * 1000
+                    ),
+                    "token_count": tokens_used,
+                    "success": True,
+                    "has_function_calls": len(function_calls) > 0,
+                    "function_calls_count": len(function_calls),
+                    "finish_reason": finish_reason.value if finish_reason else None,
+                },
+            )
+
+            return LLMResponseWithTools(
+                response_text=response_text if response_text else None,
+                function_calls=function_calls,
+                tokens_used=tokens_used,
+                success=True,
+                finish_reason=finish_reason,
+            )
+        except Exception as e:
+            logger.error("OpenAI tool-call error: %s", str(e))
+            record_exception(e)
+            return LLMResponseWithTools(tokens_used=0, success=False, error=str(e))
+
+    @staticmethod
     def _is_meaningful_chunk(content: str) -> bool:
         """
         Validate that chunk contains meaningful content.
