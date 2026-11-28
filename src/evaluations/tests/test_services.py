@@ -321,3 +321,64 @@ class EvaluationServiceTestCase(TestCase):
         self.assertIsNone(evaluation.score)
         self.assertEqual(evaluation.feedback, "")
         self.assertEqual(evaluation.votes.count(), 0)
+
+    def test_queue_submissions_queues_missing_evaluations(self):
+        result = EvaluationService.queue_submissions([self.submission])
+
+        self.assertEqual(result.queued, 1)
+        self.assertEqual(result.skipped, 0)
+        self.assertEqual(
+            ConversationEvaluation.objects.get(submission=self.submission).status,
+            EvaluationStatus.PENDING,
+        )
+
+    def test_queue_submissions_skips_completed_evaluations(self):
+        evaluation = EvaluationService.enqueue_submission(
+            self.submission, dispatch=False
+        )
+        assert evaluation
+        evaluation.status = EvaluationStatus.COMPLETED
+        evaluation.save()
+
+        result = EvaluationService.queue_submissions([self.submission])
+
+        self.assertEqual(result.queued, 0)
+        self.assertEqual(result.skipped, 1)
+        evaluation.refresh_from_db()
+        self.assertEqual(evaluation.status, EvaluationStatus.COMPLETED)
+
+    def test_queue_submissions_retries_failed_evaluations(self):
+        evaluation = EvaluationService.enqueue_submission(
+            self.submission, dispatch=False
+        )
+        assert evaluation
+        evaluation.status = EvaluationStatus.FAILED
+        evaluation.save()
+
+        result = EvaluationService.queue_submissions([self.submission])
+
+        self.assertEqual(result.queued, 1)
+        evaluation.refresh_from_db()
+        self.assertEqual(evaluation.status, EvaluationStatus.PENDING)
+
+    def test_queue_submissions_can_regrade_completed_evaluations(self):
+        evaluation = EvaluationService.enqueue_submission(
+            self.submission, dispatch=False
+        )
+        assert evaluation
+        evaluation.status = EvaluationStatus.COMPLETED
+        evaluation.save()
+
+        result = EvaluationService.queue_submissions([self.submission], regrade=True)
+
+        self.assertEqual(result.queued, 1)
+        evaluation.refresh_from_db()
+        self.assertEqual(evaluation.status, EvaluationStatus.PENDING)
+
+    @override_settings(AUTOCORRECTION_ENABLED=False)
+    def test_queue_submissions_respects_disabled_flag(self):
+        result = EvaluationService.queue_submissions([self.submission])
+
+        self.assertEqual(result.queued, 0)
+        self.assertEqual(result.skipped, 1)
+        self.assertFalse(ConversationEvaluation.objects.exists())

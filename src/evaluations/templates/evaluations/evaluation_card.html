@@ -11,7 +11,7 @@
             <span class="badge bg-primary fs-6">{{ evaluation.score }}/100</span>
             {% endif %}
             {% if can_regrade %}
-            <form method="post" action="{% url 'evaluations:regrade' evaluation.id %}">
+            <form method="post" action="{% url 'evaluations:run_submission' evaluation.submission_id %}">
                 {% csrf_token %}
                 <input type="hidden" name="next" value="{{ request.path }}">
                 <button type="submit" class="btn btn-sm btn-outline-secondary">

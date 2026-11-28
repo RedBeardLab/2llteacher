@@ -362,7 +362,9 @@ class ConversationDetailView(View):
                 "timeline": timeline,
                 "is_instructor_viewing": is_instructor_viewing,
                 "evaluation": evaluation,
+                "submission": submission,
                 "can_regrade": evaluation is not None and is_instructor_viewing,
+                "can_grade": submission is not None and is_instructor_viewing,
             },
         )
 

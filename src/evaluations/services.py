@@ -49,6 +49,13 @@ class CouncilResult:
     error: str = ""
 
 
+@dataclass
+class BulkQueueResult:
+    queued: int = 0
+    skipped: int = 0
+    invalid: int = 0
+
+
 def _evidence_schema() -> dict[str, Any]:
     return {
         "type": "object",
@@ -194,6 +201,45 @@ class EvaluationService:
                 )
 
         return evaluation
+
+    @staticmethod
+    def queue_submissions(
+        submissions: list[Any], regrade: bool = False
+    ) -> BulkQueueResult:
+        """Queue evaluations for several submissions, isolating failures."""
+        if not settings.AUTOCORRECTION_ENABLED:
+            return BulkQueueResult(skipped=len(submissions))
+
+        result = BulkQueueResult()
+
+        for submission in submissions:
+            try:
+                evaluation = (
+                    ConversationEvaluation.objects.filter(submission=submission)
+                    .only("id", "status")
+                    .first()
+                )
+                if evaluation is None:
+                    created = EvaluationService.enqueue_submission(submission)
+                    if created is not None:
+                        result.queued += 1
+                    else:
+                        result.skipped += 1
+                    continue
+
+                if not regrade and evaluation.status != EvaluationStatus.FAILED:
+                    result.skipped += 1
+                    continue
+
+                EvaluationService.reenqueue(evaluation)
+                result.queued += 1
+            except Exception:
+                logger.exception(
+                    "Failed to queue evaluation for submission %s", submission.id
+                )
+                result.invalid += 1
+
+        return result
 
     @staticmethod
     def reenqueue(evaluation: ConversationEvaluation) -> ConversationEvaluation:

@@ -17,6 +17,30 @@
         </div>
     </div>
 
+    <form id="bulk-evaluation-form" method="post"
+          action="{% url 'evaluations:grade_homework' data.homework_id %}">
+        {% csrf_token %}
+    </form>
+
+    <!-- Autocorrection bulk actions -->
+    <div class="card mb-4">
+        <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div class="d-flex align-items-center gap-3">
+                <div class="form-check mb-0">
+                    <input class="form-check-input" type="checkbox" id="select-all-to-grade">
+                    <label class="form-check-label" for="select-all-to-grade">
+                        Select all needing grading
+                    </label>
+                </div>
+                <span class="text-muted small" id="selected-count">0 selected</span>
+            </div>
+            <button type="submit" form="bulk-evaluation-form"
+                    class="btn btn-primary btn-sm" id="grade-selected-btn" disabled>
+                <i class="bi bi-clipboard-check"></i> Grade All Selected
+            </button>
+        </div>
+    </div>
+
     <!-- Alert for non-participating students -->
     {% if data.inactive_students > 0 %}
     <div class="alert alert-warning mb-4">
@@ -265,7 +289,31 @@
                                             {% endif %}
                                         </div>
                                     </div>
-                                    <div class="flex-shrink-0">
+                                    <div class="flex-shrink-0 d-flex align-items-center gap-2">
+                                        {% if conversation.is_submitted and not conversation.is_deleted and conversation.submission_id %}
+                                        {% if not conversation.evaluation_status or conversation.evaluation_status == 'failed' %}
+                                        <div class="form-check mb-0">
+                                            <input class="form-check-input evaluation-checkbox" type="checkbox"
+                                                   name="submission_ids"
+                                                   value="{{ conversation.submission_id }}"
+                                                   form="bulk-evaluation-form"
+                                                   data-needs-grading="true"
+                                                   id="grade-{{ conversation.submission_id }}">
+                                            <label class="form-check-label visually-hidden"
+                                                   for="grade-{{ conversation.submission_id }}">Select for grading</label>
+                                        </div>
+                                        {% endif %}
+                                        {% if conversation.evaluation_status != 'pending' and conversation.evaluation_status != 'running' %}
+                                        <form method="post" action="{% url 'evaluations:run_submission' conversation.submission_id %}">
+                                            {% csrf_token %}
+                                            <input type="hidden" name="next" value="{{ request.path }}">
+                                            <button type="submit" class="btn btn-sm {% if conversation.evaluation_status %}btn-outline-secondary{% else %}btn-outline-primary{% endif %}">
+                                                <i class="bi bi-clipboard-check"></i>
+                                                {% if conversation.evaluation_status == 'failed' %}Retry{% elif conversation.evaluation_status %}Regrade{% else %}Grade{% endif %}
+                                            </button>
+                                        </form>
+                                        {% endif %}
+                                        {% endif %}
                                         <a href="{% url 'conversations:detail' conversation.conversation_id %}"
                                            class="btn btn-sm btn-outline-primary">
                                             <i class="bi bi-eye"></i> View
@@ -320,6 +368,40 @@ document.addEventListener('DOMContentLoaded', function() {
             });
         });
     });
+});
+</script>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const checkboxes = Array.from(document.querySelectorAll('.evaluation-checkbox'));
+    const selectAll = document.getElementById('select-all-to-grade');
+    const selectedCount = document.getElementById('selected-count');
+    const gradeButton = document.getElementById('grade-selected-btn');
+
+    function updateSelection() {
+        const selected = checkboxes.filter(function(box) { return box.checked; });
+        selectedCount.textContent = selected.length + ' selected';
+        gradeButton.disabled = selected.length === 0;
+
+        if (selectAll) {
+            selectAll.checked = checkboxes.length > 0 && selected.length === checkboxes.length;
+            selectAll.indeterminate = selected.length > 0 && selected.length < checkboxes.length;
+            selectAll.disabled = checkboxes.length === 0;
+        }
+    }
+
+    if (selectAll) {
+        selectAll.addEventListener('change', function() {
+            checkboxes.forEach(function(box) { box.checked = selectAll.checked; });
+            updateSelection();
+        });
+    }
+
+    checkboxes.forEach(function(box) {
+        box.addEventListener('change', updateSelection);
+    });
+
+    updateSelection();
 });
 </script>
 

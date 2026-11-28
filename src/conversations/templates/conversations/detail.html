@@ -50,6 +50,22 @@
                 <div class="card-body">
                     {% if evaluation %}
                     {% include "evaluations/evaluation_card.html" with evaluation=evaluation can_regrade=can_regrade %}
+                    {% elif can_grade %}
+                    <div class="card mb-3 border-info">
+                        <div class="card-body d-flex justify-content-between align-items-center gap-3">
+                            <div>
+                                <h5 class="mb-1"><i class="bi bi-clipboard-check"></i> Autocorrection</h5>
+                                <p class="text-muted mb-0">This submitted conversation has not been graded yet.</p>
+                            </div>
+                            <form method="post" action="{% url 'evaluations:run_submission' submission.id %}">
+                                {% csrf_token %}
+                                <input type="hidden" name="next" value="{{ request.path }}">
+                                <button type="submit" class="btn btn-primary">
+                                    <i class="bi bi-play-circle"></i> Run autocorrection
+                                </button>
+                            </form>
+                        </div>
+                    </div>
                     {% endif %}
                     {% if conversation_data.is_teacher_test %}
                     <div class="alert alert-info">

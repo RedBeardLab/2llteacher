@@ -198,6 +198,7 @@ class StudentConversationData:
     evaluation_status: str | None = None
     evaluation_score: int | None = None
     evaluation_correctness: str | None = None
+    submission_id: UUID | None = None
 
 
 @dataclass
@@ -1533,6 +1534,7 @@ class HomeworkService:
                                     evaluation_correctness=evaluation.correctness
                                     if evaluation
                                     else None,
+                                    submission_id=submission.id if submission else None,
                                 )
                             )
 
