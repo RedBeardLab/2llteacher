@@ -103,12 +103,7 @@
                         <div class="accordion-body">
                             <p class="mb-2" style="white-space: pre-wrap;">{{ evidence.answered_question.explanation }}</p>
                             {% for quote in evidence.answered_question.quotes %}
-                            <blockquote class="blockquote fs-6 border-start ps-3">
-                                {{ quote.text }}
-                                {% if quote.message_id %}
-                                <footer class="blockquote-footer">Message {{ quote.message_id }}</footer>
-                                {% endif %}
-                            </blockquote>
+                            {% include "evaluations/_evidence_quote.html" %}
                             {% endfor %}
                         </div>
                     </div>
@@ -127,12 +122,7 @@
                         <div class="accordion-body">
                             <p class="mb-2" style="white-space: pre-wrap;">{{ evidence.reasoning_shown.explanation }}</p>
                             {% for quote in evidence.reasoning_shown.quotes %}
-                            <blockquote class="blockquote fs-6 border-start ps-3">
-                                {{ quote.text }}
-                                {% if quote.message_id %}
-                                <footer class="blockquote-footer">Message {{ quote.message_id }}</footer>
-                                {% endif %}
-                            </blockquote>
+                            {% include "evaluations/_evidence_quote.html" %}
                             {% endfor %}
                         </div>
                     </div>
@@ -154,12 +144,7 @@
                             <p class="mb-2"><strong>Reference solution:</strong> {{ evidence.correctness.reference_solution_quote }}</p>
                             {% endif %}
                             {% for quote in evidence.correctness.quotes %}
-                            <blockquote class="blockquote fs-6 border-start ps-3">
-                                {{ quote.text }}
-                                {% if quote.message_id %}
-                                <footer class="blockquote-footer">Message {{ quote.message_id }}</footer>
-                                {% endif %}
-                            </blockquote>
+                            {% include "evaluations/_evidence_quote.html" %}
                             {% endfor %}
                         </div>
                     </div>

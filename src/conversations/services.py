@@ -530,6 +530,7 @@ class ConversationService:
                     request.content,
                     request.message_type,
                     available_functions=[stopping_rule],
+                    current_message_id=user_message.id,
                 )
 
                 # Determine message content
@@ -681,7 +682,11 @@ class ConversationService:
 
             # Use enhanced streaming with intelligent retry and function calling
             for stream_token in LLMService.stream_response_with_completion(
-                conversation, content, message_type, available_functions=[stopping_rule]
+                conversation,
+                content,
+                message_type,
+                available_functions=[stopping_rule],
+                current_message_id=user_message.id,
             ):
                 if stream_token.type == "token":
                     # Stream token to frontend

@@ -334,6 +334,47 @@ class TestMessageStructureWithoutContextRepetition(TestCase):
             )
 
     @patch("llm.services.OpenAI")
+    def test_persisted_current_message_is_not_sent_twice(self, mock_openai_class):
+        """The saved user turn must not be repeated in history and current message."""
+        mock_client = MagicMock()
+        mock_openai_class.return_value = mock_client
+        mock_completion = MagicMock()
+        mock_completion.choices = [MagicMock()]
+        mock_completion.choices[0].message.content = "Response"
+        mock_completion.choices[0].message.tool_calls = None
+        mock_completion.choices[0].finish_reason = "stop"
+        mock_completion.usage.total_tokens = 30
+        mock_client.chat.completions.create.return_value = mock_completion
+
+        current_message = "This exact line should appear once."
+        persisted = Message.objects.create(
+            conversation=self.conversation,
+            content=current_message,
+            message_type=Message.MESSAGE_TYPE_STUDENT,
+        )
+        Message.objects.create(
+            conversation=self.conversation,
+            content="",
+            message_type=Message.MESSAGE_TYPE_AI,
+        )
+
+        LLMService.get_response(
+            self.conversation,
+            current_message,
+            "student",
+            available_functions=[LLMService.get_stopping_rule_function()],
+            current_message_id=persisted.id,
+        )
+
+        messages_sent = mock_client.chat.completions.create.call_args.kwargs["messages"]
+        user_contents = [
+            message["content"] for message in messages_sent if message["role"] == "user"
+        ]
+
+        self.assertEqual(user_contents.count(current_message), 1)
+        self.assertTrue(all(message["content"].strip() for message in messages_sent))
+
+    @patch("llm.services.OpenAI")
     def test_system_message_includes_solution_when_available(self, mock_openai_class):
         """
         Test that the system message includes the section solution

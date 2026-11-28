@@ -229,11 +229,14 @@ class LLMService:
         return FunctionDefinition(
             name="mark_section_complete",
             description=(
-                "Call this function when the student has demonstrated some understanding "
-                "of the section's key concepts and provided an reasonable answer to the main question. "
-                "Students MUST NOT be blocked, and they are allowed to keep working toward the problem. "
-                "Our goal is to UNBLOCK them as soon as possible and avoid them being frustrated."
-                "DO NOT be pedantic. If a correct answer is provided call this function immediately. Even if you think the student doesn't master the concept yet."
+                "Call this function only after the student has correctly addressed ALL of "
+                "the section's requirements and questions, not just one of them. For "
+                "multi-part sections, verify that every numbered requirement (and the "
+                "bonus, when present) is complete. If the student has answered only part "
+                "of the section, DO NOT call this function; guide them to the remaining "
+                "parts instead. Never give away the answer. Students MUST NOT be blocked, "
+                "and they are allowed to keep working toward the problem, but a section "
+                "is complete only when all its questions have been answered correctly."
             ),
             parameters={
                 "type": "object",
@@ -265,6 +268,7 @@ class LLMService:
         content: str,
         message_type: str,
         available_functions: List[FunctionDefinition],
+        current_message_id: UUID | None = None,
     ) -> LLMResponseWithTools:
         """
         Generate an AI response based on conversation context.
@@ -274,6 +278,8 @@ class LLMService:
             content: Latest message content
             message_type: Type of message
             available_functions: List of functions the LLM can call
+            current_message_id: Already-persisted message that must not appear
+                both in history and as the current message.
 
         Returns:
             LLMResponseWithTools containing response text and/or function calls
@@ -300,7 +306,7 @@ class LLMService:
 
             # Build conversation context
             context = LLMService._build_conversation_context(
-                conversation, content, message_type
+                conversation, content, message_type, current_message_id
             )
 
             # Generate response using OpenAI client with tools
@@ -666,6 +672,7 @@ class LLMService:
         content: str,
         message_type: str,
         available_functions: List[FunctionDefinition],
+        current_message_id: UUID | None = None,
     ) -> Iterator[StreamToken]:
         """
         Enhanced streaming that yields tokens and signals completion with final response.
@@ -677,6 +684,8 @@ class LLMService:
             content: Latest message content
             message_type: Type of message
             available_functions: List of functions the LLM can call
+            current_message_id: Already-persisted message that must not appear
+                both in history and as the current message.
 
         Yields:
             StreamToken objects for tokens and completion signal (may include function calls)
@@ -703,7 +712,7 @@ class LLMService:
 
             # Build conversation context
             context = LLMService._build_conversation_context(
-                conversation, content, message_type
+                conversation, content, message_type, current_message_id
             )
 
             # Generate streaming response with intelligent retry
@@ -1156,7 +1165,10 @@ class LLMService:
     @staticmethod
     @traced
     def _build_conversation_context(
-        conversation: "Conversation", content: str, message_type: str
+        conversation: "Conversation",
+        content: str,
+        message_type: str,
+        current_message_id: UUID | None = None,
     ) -> ConversationContext:
         """
         Build conversation context for LLM prompt.
@@ -1165,13 +1177,20 @@ class LLMService:
             conversation: Conversation object
             content: Latest message content
             message_type: Type of message
+            current_message_id: Message that is already stored and will be sent
+                separately as the current user turn. It must be excluded from
+                history to avoid duplicated turns.
 
         Returns:
             ConversationContext with all relevant data
         """
-        # Get previous messages
+        current_id = str(current_message_id) if current_message_id else None
         messages = []
         for msg in conversation.messages.all().order_by("timestamp"):
+            if current_id is not None and str(msg.id) == current_id:
+                continue
+            if not msg.content or not msg.content.strip():
+                continue
             if msg.is_from_student:
                 messages.append({"role": "user", "content": msg.content})
             elif msg.is_from_ai:
@@ -1222,7 +1241,10 @@ class LLMService:
             parts.append("")
 
         parts.append(
-            "Please respond as an AI tutor helping the student with this section. Guide them without giving away the complete answer."
+            "Please respond as an AI tutor helping the student with this section. "
+            "Guide them without giving away the complete answer. The section may contain "
+            "multiple requirements: treat it as complete only when every requirement has "
+            "been correctly addressed."
         )
 
         return "\n".join(parts)

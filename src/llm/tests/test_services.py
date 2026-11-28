@@ -256,3 +256,16 @@ class TestLLMServiceResponses(LLMServiceTestCase):
         self.assertFalse(LLMService._is_meaningful_chunk("  \n  \t  "))
 
     # We no longer need to test _get_api_key as we now get the API key directly from config
+
+
+class TestStoppingRuleFunction(TestCase):
+    """Test the section completion tool definition."""
+
+    def test_stopping_rule_requires_all_requirements(self):
+        rule = LLMService.get_stopping_rule_function()
+
+        self.assertEqual(rule.name, "mark_section_complete")
+        self.assertIn("ALL", rule.description)
+        self.assertIn("not just one", rule.description)
+        self.assertIn("every numbered requirement", rule.description)
+        self.assertNotIn("some understanding", rule.description)
